@@ -198,7 +198,7 @@ export async function saveNetworkSettings(settings) {
   const remoteUrl = mode === "remote" ? normalizeWispUrl(settings.remoteUrl) : "";
   const clean = { mode, remoteUrl };
   localStorage.setItem(storageKey(), JSON.stringify(clean));
-  if (controller) { try { await refreshTransport(true); } catch (error) { scheduleRetry(); throw error; } } else networkStatus.set("saved");
+  try { if (controller) await refreshTransport(true); else await ensureController(); } catch (error) { scheduleRetry(); throw error; }
   return clean;
 }
 
@@ -208,5 +208,5 @@ if (typeof window !== "undefined") {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && navigator.onLine) refreshTransport(true).catch(() => { networkStatus.set("offline"); scheduleRetry(); });
   });
-  window.addEventListener("win32-network-reconnect", () => refreshTransport(true).catch(() => { networkStatus.set("offline"); scheduleRetry(); }));
+  window.addEventListener("win32-network-reconnect", () => (controller ? refreshTransport(true) : ensureController()).catch(() => { networkStatus.set("offline"); scheduleRetry(); }));
 }
