@@ -31,6 +31,7 @@
     })
 
     async function launch(program){
+        try {
         let {fs_item, webapp, copying_obj, target_folder_id, path} = program;
 
         if(path == './programs/exe_runner.svelte'){
@@ -305,7 +306,16 @@
             })
         } 
 
-        queueProgram.set(null);
+        } catch (error) {
+            console.error("Windows program failed to open:", program, error);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("win32-program-launch-error", {
+                    detail: { name: program?.webapp?.name || program?.fs_item?.name || program?.path || "Program", message: error?.message || String(error) }
+                }));
+            }
+        } finally {
+            queueProgram.set(null);
+        }
     }
 
     async function get_url(item){
