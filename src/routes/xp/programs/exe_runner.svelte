@@ -35,7 +35,8 @@
             const file = await fs.get_file(fs_item.id);
             // BoxedWine is deliberately loaded only for real .exe files.
             // The runtime adapter is supplied in static/boxedwine/runner.js.
-            const runtime = await import(/* @vite-ignore */ '/boxedwine/runner.js');
+            const runtimePath = ['/boxedwine', 'runner.js'].join('/');
+            const runtime = await import(/* @vite-ignore */ runtimePath);
             const run = runtime.default || runtime.run;
             if (typeof run !== 'function') {
                 throw new Error('The BoxedWine adapter does not export a run() function.');
