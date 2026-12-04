@@ -1,6 +1,6 @@
 import { writable } from "svelte/store";
 import { Controller } from "@mercuryworkshop/scramjet-controller";
-import { EpoxyClient } from "@mercuryworkshop/epoxy-transport";
+import EpoxyClient from "@mercuryworkshop/epoxy-transport";
 import { activeProfileId } from "./profiles";
 
 const STORAGE_PREFIX = "win32_network_";
