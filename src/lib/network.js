@@ -42,7 +42,7 @@ export function getActiveWispUrl() {
 
 function makeTransport() { return new EpoxyClient({ wisp: getActiveWispUrl() }); }
 
-function probeWisp() {
+function probeWispVersion(url, version2) {
   return new Promise((resolve, reject) => {
     let opened = false;
     let settled = false;
@@ -56,16 +56,40 @@ function probeWisp() {
     };
     const timeout = setTimeout(() => finish(new Error("WISP handshake timed out.")), 9000);
     try {
-      socket = new WebSocket(getActiveWispUrl());
-      socket.onopen = () => { opened = true; finish(); };
+      socket = version2 ? new WebSocket(url, "wisp") : new WebSocket(url);
+      socket.binaryType = "arraybuffer";
+      socket.onopen = () => {
+        opened = true;
+        if (version2) {
+          // WISP v2 INFO packet: packet type 5, stream 0, version 2.0, no optional extensions.
+          socket.send(new Uint8Array([5, 0, 0, 0, 0, 2, 0]));
+        } else {
+          finish();
+        }
+      };
+      socket.onmessage = (event) => {
+        if (!version2) return;
+        const packet = new Uint8Array(event.data);
+        if (packet[0] === 3) finish();
+        else if (packet[0] === 4) finish(new Error("WISP server rejected the handshake."));
+      };
       socket.onerror = () => finish(new Error("Could not connect to the WISP server."));
-      socket.onclose = () => { if (!opened) finish(new Error("WISP connection was rejected.")); };
+      socket.onclose = () => { if (!settled) finish(new Error(opened ? "WISP handshake was closed." : "WISP connection was rejected.")); };
     } catch (error) {
       finish(error);
     }
   });
 }
 
+async function probeWisp() {
+  const url = getActiveWispUrl();
+  try {
+    await probeWispVersion(url, true);
+  } catch (error) {
+    // Older WISP v1 servers do not negotiate the v2 INFO exchange.
+    await probeWispVersion(url, false);
+  }
+}
 function scheduleRetry() {
   if (retryTimer || typeof window === "undefined" || !navigator.onLine) return;
   const delay = Math.min(30000, 1000 * Math.pow(2, retryAttempt));
@@ -111,7 +135,7 @@ async function ensureController() {
     networkStatus.set("connected");
     retryAttempt = 0;
     if (!transportTimer) transportTimer = setInterval(() => {
-      refreshTransport(true).catch(error => { console.warn("WISP refresh failed", error); networkStatus.set("error"); });
+      refreshTransport(true).catch(error => { console.warn("WISP refresh failed", error); networkStatus.set("offline"); scheduleRetry(); });
     }, 240000);
     return controller;
   })().catch(error => { initPromise = null; networkStatus.set("offline"); scheduleRetry(); throw error; });
@@ -150,7 +174,7 @@ export async function refreshTransport(reloadPages = false) {
       try { frame.go(url); } catch (error) { console.warn("Could not restore a browser frame", error); }
     }
   }
-  networkStatus.set("ready");
+  networkStatus.set("connected");
 }
 
 export async function saveNetworkSettings(settings) {
