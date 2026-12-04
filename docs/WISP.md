@@ -1,17 +1,30 @@
-# WISP networking on Vercel
+# WISP networking
 
-The built-in WISP WebSocket endpoint is served by a Node.js Vercel Function in `api/wisp.js`:
+## Built-in endpoint
 
-- WebSocket URL: `wss://<deployment-host>/api/wisp/`
-- The Node server is exported directly so Vercel can handle native WebSocket upgrades.
-- Vercel closes connections when the Function reaches its maximum duration. Clients must reconnect with exponential backoff and recreate their streams.
-- Private, loopback, link-local, direct-IP destinations are denied. UDP is disabled; TCP is limited to ports 80 and 443. Stream counts are capped.
-- The endpoint checks that the browser Origin matches the request host. This blocks ordinary cross-origin browser use, but it is not authentication against non-browser clients that can forge headers.
+The Node.js Vercel Function at `api/wisp.js` exposes the built-in WISP v2 endpoint:
 
-## Remote mode
+```
+wss://<deployment-host>/api/wisp/
+```
 
-Remote WISP URLs must use `wss://` and end with a slash, for example `wss://wisp.example.com/`.
+The server allows TCP only on ports 80 and 443, disables UDP, blocks private/loopback/direct-IP destinations, and caps streams per connection. It checks that browser Origin matches the request host. This is a browser-origin guard, not full authentication for arbitrary non-browser clients that can forge headers; do not treat the public endpoint as a private authenticated proxy.
 
-## Browser integration status
+Vercel may terminate long-lived connections at the Function duration limit. The client probes the WISP v2 handshake, falls back to a basic WISP v1 probe for older remote servers, retries with exponential backoff, and rotates the transport before the Vercel lifetime limit. Active browser pages are re-navigated after transport recovery.
 
-A WISP endpoint alone does not proxy browser navigation. Internet Explorer must be wired to Scramjet + Epoxy transport, and their service-worker/static assets must be served by this deployment. Until that client integration is completed, direct iframe navigation remains direct and does not pass through WISP.
+## Browser integration
+
+Internet Explorer is wired to Scramjet + Epoxy transport. Its service worker intercepts browser navigation and supported subresource/fetch/WebSocket traffic; proxied requests are transported through WISP rather than loaded directly in the parent iframe. Scramjet and controller assets are copied into the deployment at `/scramjet/` and `/controller/`.
+
+Open Start Menu > All Programs > Accessories > Communications > Network Connections to configure:
+
+- Internal WISP: `wss://<current-deployment-host>/api/wisp/`
+- Remote WISP: a user-supplied `wss://wisp.example.com/` endpoint
+
+Network settings are stored separately for each Windows user. The connection is refreshed on manual reconnect, browser visibility restoration, network-online events, and periodically to recover from Vercel connection lifetime limits.
+
+Some websites may still reject proxy browsing or rely on browser features outside Scramjet's support. Local files opened from the virtual drive remain local and are not sent through WISP.
+
+## Remote WISP security
+
+Remote WISP servers should enforce their own authentication, destination filtering, and resource limits. The built-in endpoint's Origin check alone is not authentication.
