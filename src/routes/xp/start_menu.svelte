@@ -586,7 +586,7 @@
 
     <div class="w-full h-[40px] shrink-0 flex items-center justify-end px-2" 
         style:background-image="linear-gradient(rgb(66, 130, 214) 0%, rgb(59, 133, 224) 3%, rgb(65, 138, 227) 5%, rgb(65, 138, 227) 17%, rgb(60, 135, 226) 21%, rgb(55, 134, 228) 26%, rgb(52, 130, 227) 29%, rgb(46, 126, 225) 39%, rgb(35, 116, 223) 49%, rgb(32, 114, 219) 57%, rgb(25, 110, 219) 62%, rgb(23, 107, 216) 72%, rgb(20, 104, 213) 75%, rgb(17, 101, 210) 83%, rgb(15, 97, 203) 88%)">
-        <div class="p-1 rounded-sm hover:brightness-110 flex flex-row items-center" on:click={show_shutdown_panel}>
+        <div class="p-1 rounded-sm hover:brightness-110 flex flex-row items-center" on:click={() => window.dispatchEvent(new CustomEvent("win32-logoff"))}>
             <div class="w-6 h-6 bg-[url(/images/xp/icons/Logout.png)] bg-contain"></div>
             <span class="text-slate-50 text-[11px] ml-1">Log Off</span>
         </div>
