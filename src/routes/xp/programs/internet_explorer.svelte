@@ -95,13 +95,13 @@
 
     async function back(){
         page_index = page_index - 1;
-        real_url = await to_real_url(history[page_index]);
+        real_url = /^https?:\/\//i.test(history[page_index]) ? null : await to_real_url(history[page_index]);
         await navigateTo(history[page_index]);
     }
 
     async function next(){
         page_index = page_index + 1;
-        real_url = await to_real_url(history[page_index]);
+        real_url = /^https?:\/\//i.test(history[page_index]) ? null : await to_real_url(history[page_index]);
         await navigateTo(history[page_index]);
     }
 
