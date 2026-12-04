@@ -56,6 +56,10 @@
         page = (await import('./installation/dos/welcome.svelte')).default;
 
     }
+    else if(url == './xp/logon.svelte'){
+        page = (await import('./xp/logon.svelte')).default;
+
+    }
     else if(url == './xp/desktop.svelte'){
         page = (await import('./xp/desktop.svelte')).default;
 
