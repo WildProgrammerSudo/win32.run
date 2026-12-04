@@ -22,6 +22,7 @@
 
     let iframe;
     let proxyFrame;
+    let proxyFrameLoading = false;
     let networkMessage = 'Connecting';
     let unsubscribeNetwork;
     let address_bar;
@@ -35,18 +36,29 @@
 
     onMount(async () => {
         if (/^https?:\/\//i.test(history[page_index])) {
-            try {
-                proxyFrame = await attachProxyFrame(iframe, history[page_index]);
-            } catch (error) {
-                networkMessage = error.message || 'Network unavailable';
-                loading = false;
-            }
+            await attachCurrentPage();
         } else {
             real_url = await to_real_url(history[page_index]);
             iframe.src = real_url;
         }
-        unsubscribeNetwork = networkStatus.subscribe(value => { networkMessage = value; });
+        unsubscribeNetwork = networkStatus.subscribe(value => {
+            networkMessage = value;
+            if (value === 'connected') attachCurrentPage();
+        });
     });
+
+    async function attachCurrentPage() {
+        if (proxyFrame || proxyFrameLoading || !/^https?:\/\//i.test(history[page_index])) return;
+        proxyFrameLoading = true;
+        try {
+            proxyFrame = await attachProxyFrame(iframe, history[page_index]);
+        } catch (error) {
+            networkMessage = error.message || 'Network unavailable';
+            loading = false;
+        } finally {
+            proxyFrameLoading = false;
+        }
+    }
 
     onDestroy(() => {
         if (unsubscribeNetwork) unsubscribeNetwork();
