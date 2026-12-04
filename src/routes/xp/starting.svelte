@@ -5,6 +5,7 @@
     import axios from 'axios';
     import { hardDrive, wallpaper, contextMenu } from '../../lib/store';
     import { bliss_wallpaper, wallpapers_folder, SortOptions, SortOrders } from '../../lib/system';
+    import { ensureProfiles, driveKey, wallpaperKey, activeProfileId } from '../../lib/profiles';
     let dispatcher = createEventDispatcher();
 
     let assets_loaded = false;
@@ -54,16 +55,23 @@
     })
 
     async function load_hard_drive(){
-        let hard_drive = await get('hard_drive');
+        const profiles = await ensureProfiles();
+        let profileId = activeProfileId();
+        if (!profiles.some(profile => profile.id === profileId)) {
+            profileId = profiles[0].id;
+            localStorage.setItem('active_user_id', profileId);
+            localStorage.setItem('active_user_name', profiles[0].name);
+        }
+        let hard_drive = await get(driveKey(profileId));
         if(hard_drive == null){
-            hard_drive = (await axios({
-                method: 'get',
-                url: '/json/hard_drive.json'
-            })).data;
-            await set('hard_drive', hard_drive);
+            // Preserve an existing installation when upgrading from the single-user build.
+            if (profileId === 'default') hard_drive = await get('hard_drive');
+            if(hard_drive == null){
+                hard_drive = (await axios({ method: 'get', url: '/json/hard_drive.json' })).data;
+            }
+            await set(driveKey(profileId), hard_drive);
         }
         migrate_files_format(hard_drive);
-        console.log(hard_drive);
         hardDrive.set(hard_drive);
     }
 
@@ -92,10 +100,12 @@
     }
 
     async function load_wallpaper(){
-        $wallpaper = await get('wallpaper');
+        const key = wallpaperKey(activeProfileId());
+        $wallpaper = await get(key);
         if($wallpaper == null){
-            $wallpaper = bliss_wallpaper;
-            await set('wallpaper', bliss_wallpaper);
+            $wallpaper = activeProfileId() === 'default' ? await get('wallpaper') : null;
+            if($wallpaper == null) $wallpaper = bliss_wallpaper;
+            await set(key, $wallpaper);
         }
     }
 
