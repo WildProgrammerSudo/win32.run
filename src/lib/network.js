@@ -12,6 +12,7 @@ let initPromise = null;
 let transportTimer = null;
 let retryTimer = null;
 let retryAttempt = 0;
+let healthConnection = null;
 const frames = new Map();
 
 function storageKey() { return STORAGE_PREFIX + activeProfileId(); }
@@ -52,16 +53,34 @@ function probeWispVersion(url, version) {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
-      try { connection && connection.close(); } catch {}
-      if (error) reject(error); else resolve();
+      if (error) {
+        if (healthConnection === connection) healthConnection = null;
+        try { connection && connection.close(); } catch {}
+        reject(error);
+      } else {
+        healthConnection = connection;
+        resolve();
+      }
     };
     const timeout = setTimeout(() => finish(new Error("WISP handshake timed out.")), 10000);
     try {
       connection = new wispClient.ClientConnection(url, { wisp_version: version });
       connection.onopen = () => finish();
-      connection.onerror = () => finish(new Error("Could not complete the WISP handshake."));
+      connection.onerror = () => {
+        if (!settled) finish(new Error("Could not complete the WISP handshake."));
+        else if (healthConnection === connection) {
+          healthConnection = null;
+          networkStatus.set("offline");
+          scheduleRetry();
+        }
+      };
       connection.onclose = () => {
         if (!settled) finish(new Error("WISP connection was closed during handshake."));
+        else if (healthConnection === connection) {
+          healthConnection = null;
+          networkStatus.set("offline");
+          scheduleRetry();
+        }
       };
     } catch (error) {
       finish(error);
@@ -71,6 +90,9 @@ function probeWispVersion(url, version) {
 
 async function probeWisp() {
   const url = getActiveWispUrl();
+  const previous = healthConnection;
+  healthConnection = null;
+  try { previous && previous.close(); } catch {}
   try {
     await probeWispVersion(url, 2);
   } catch {
