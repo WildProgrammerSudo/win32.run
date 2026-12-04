@@ -138,18 +138,33 @@ async function ensureController() {
       refreshTransport(true).catch(error => { console.warn("WISP refresh failed", error); networkStatus.set("offline"); scheduleRetry(); });
     }, 240000);
     return controller;
-  })().catch(error => { initPromise = null; networkStatus.set("offline"); scheduleRetry(); throw error; });
+  })().catch(error => { initPromise = null; networkStatus.set("offline"); throw error; });
   return initPromise;
 }
 
 export async function attachProxyFrame(iframe, url) {
   networkStatus.set("connecting");
-  const instance = await ensureController();
-  const frame = instance.createFrame(iframe);
-  frames.set(frame, url);
-  frame.go(url);
-  networkStatus.set("connected");
-  return frame;
+  let lastError;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      const instance = await ensureController();
+      const frame = instance.createFrame(iframe);
+      frames.set(frame, url);
+      frame.go(url);
+      networkStatus.set("connected");
+      retryAttempt = 0;
+      return frame;
+    } catch (error) {
+      lastError = error;
+      if (attempt < 5) {
+        networkStatus.set("reconnecting");
+        await new Promise(resolve => setTimeout(resolve, Math.min(30000, 1000 * Math.pow(2, attempt))));
+      }
+    }
+  }
+  networkStatus.set("offline");
+  scheduleRetry();
+  throw lastError || new Error("WISP connection failed.");
 }
 
 export function navigateProxyFrame(frame, url) {
