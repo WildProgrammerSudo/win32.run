@@ -24,50 +24,66 @@
     export let z_index = 0;
 
     onMount(async () => {
-        if(options.exec_path != null){
-            let rect = await get(options.exec_path);
-            if(rect){
-                rect = {top: rect.top, left: rect.left, width: rect.width, height: rect.height};
-                let workspace = document.querySelector('#work-space');
-                let nudge = calc_nudges(rect);
-                rect.top = rect.top + nudge.top;
-                rect.left = rect.left + nudge.left;
+        try {
+            if(options.exec_path != null){
+                try {
+                    let rect = await get(options.exec_path);
+                    if(rect){
+                        rect = {top: rect.top, left: rect.left, width: rect.width, height: rect.height};
+                        let workspace = document.querySelector('#work-space');
+                        let nudge = calc_nudges(rect);
+                        rect.top = rect.top + nudge.top;
+                        rect.left = rect.left + nudge.left;
 
-                if(rect.left + rect.width <= workspace.offsetWidth
-                && rect.top + rect.height <= workspace.offsetHeight){
-                    options.top = rect.top;
-                    options.left = rect.left;
-                    options.width = rect.width;
-                    options.height = rect.height;
+                        if(workspace && rect.left + rect.width <= workspace.offsetWidth
+                        && rect.top + rect.height <= workspace.offsetHeight){
+                            options.top = rect.top;
+                            options.left = rect.left;
+                            options.width = rect.width;
+                            options.height = rect.height;
+                        }
+                    }
+                } catch (error) {
+                    console.warn('Could not restore saved window bounds:', error);
                 }
             }
-        }
 
-        if(options.top == null){
-            options.top = (node_ref.parentNode.offsetHeight - node_ref.offsetHeight)/2;
-        }
-        if(options.left == null){
-            options.left = (node_ref.parentNode.offsetWidth - node_ref.offsetWidth)/2;
-        }
-        set_position({top: options.top, left: options.left, width: options.width, height: options.height});
-        
-        if(options.resizable == null){
-            options.resizable = true;
-        }
-        if(options.draggable == null){
-            options.draggable = true;
-        }
-        
+            const parent = node_ref && node_ref.parentNode;
+            if(options.top == null){
+                options.top = parent ? (parent.offsetHeight - node_ref.offsetHeight)/2 : 20;
+            }
+            if(options.left == null){
+                options.left = parent ? (parent.offsetWidth - node_ref.offsetWidth)/2 : 20;
+            }
+            options.width = options.width || options.min_width || 480;
+            options.height = options.height || options.min_height || 320;
+            set_position({top: options.top, left: options.left, width: options.width, height: options.height});
 
-        setup_gestures();
-        zIndex.update(value => value + 1);
-        z_index = $zIndex;
+            if(options.resizable == null) options.resizable = true;
+            if(options.draggable == null) options.draggable = true;
 
-        node_ref.style.removeProperty('opacity');
-        setTimeout(() => {
-            animation_enabled = true;
-        }, 500)
-        
+            try { setup_gestures(); }
+            catch (error) { console.warn('Window gestures could not be initialized:', error); }
+
+            zIndex.update(value => value + 1);
+            z_index = $zIndex;
+        } catch (error) {
+            console.error('Window initialization failed; showing window with fallback bounds:', error);
+            if(node_ref){
+                try {
+                    options.top = options.top ?? 20;
+                    options.left = options.left ?? 20;
+                    options.width = options.width || options.min_width || 480;
+                    options.height = options.height || options.min_height || 320;
+                    set_position({top: options.top, left: options.left, width: options.width, height: options.height});
+                } catch (fallbackError) {
+                    console.error('Window fallback positioning failed:', fallbackError);
+                }
+            }
+        } finally {
+            if(node_ref) node_ref.style.removeProperty('opacity');
+            setTimeout(() => { animation_enabled = true; }, 50);
+        }
     })
 
     
