@@ -172,7 +172,7 @@
 
     function setup_gestures(){
         // A missing optional jQuery UI asset must never leave a newly opened window invisible.
-        const jq = typeof window !== 'undefined' ? window.jQuery : null;
+        const jq = typeof globalThis !== 'undefined' ? globalThis.jQuery : null;
         if (!jq || !jq.fn || typeof jq.fn.draggable !== 'function' || typeof jq.fn.resizable !== 'function') {
             console.warn('jQuery UI is unavailable; opening this window without drag/resize gestures.');
             return;
