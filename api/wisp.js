@@ -1,6 +1,8 @@
 import http from "node:http";
 import { server as wisp, options as wispOptions } from "@mercuryworkshop/wisp-js/server";
 
+export const config = { maxDuration: 300 };
+
 wispOptions.allow_private_ips = false;
 wispOptions.allow_loopback_ips = false;
 wispOptions.allow_direct_ip = false;
