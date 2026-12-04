@@ -139,7 +139,7 @@ async function ensureController() {
     await probeWisp();
     const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
     const worker = await waitForServiceWorker(registration);
-    const instance = new Controller({ serviceworker: worker, transport: makeTransport(), scramjetConfig: defaultConfigDev });
+    const instance = new Controller({ serviceworker: worker, transport: makeTransport(), scramjetConfig: defaultConfig });
     await instance.wait();
     controller = instance;
     networkStatus.set("connected");
