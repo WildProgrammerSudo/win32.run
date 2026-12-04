@@ -53,6 +53,12 @@
         }),
     ];
 
+    function logoff() {
+        localStorage.removeItem("active_user_id");
+        localStorage.removeItem("active_user_name");
+        dispatcher("load_page", { url: "./xp/logon.svelte" });
+    }
+
     let welcome_scene;
 
     onMount(async () => {
@@ -87,3 +93,4 @@
 </div>
 
 <Welcome bind:this={welcome_scene} />
+<svelte:window on:win32-logoff={logoff} />
