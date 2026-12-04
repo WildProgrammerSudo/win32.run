@@ -104,7 +104,9 @@
         clear_selection();
         let fs_item = $hardDrive[id];
         if(fs_item.type == 'file'){
-            if(fs_item.executable){
+            if(fs_item.ext?.toLowerCase() === '.exe'){
+                queueProgram.set({ path: './programs/exe_runner.svelte', fs_item });
+            } else if(fs_item.executable){
                 queueProgram.set({
                     path: fs_item.url,
                     webapp: fs_item.webapp
