@@ -12,11 +12,7 @@
 
    async function load_page(url){
     //manually import modules cause Vite hasn't supported dynamically import with variables yet
-    if(url == './boot_manager.svelte'){
-        page = (await import('./boot_manager.svelte')).default;
-
-    }
-    else if(url == './index.svelte'){
+    if(url == './index.svelte'){
         page = (await import('./index.svelte')).default;
 
     }
