@@ -1,5 +1,6 @@
 import { writable } from "svelte/store";
 import { Controller } from "@mercuryworkshop/scramjet-controller";
+import { defaultConfigDev } from "@mercuryworkshop/scramjet";
 import EpoxyClient from "@mercuryworkshop/epoxy-transport";
 import { activeProfileId } from "./profiles";
 
@@ -129,7 +130,7 @@ async function ensureController() {
     await probeWisp();
     const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
     const worker = await waitForServiceWorker(registration);
-    const instance = new Controller({ serviceworker: worker, transport: makeTransport() });
+    const instance = new Controller({ serviceworker: worker, transport: makeTransport(), scramjetConfig: defaultConfigDev });
     await instance.wait();
     controller = instance;
     networkStatus.set("connected");
