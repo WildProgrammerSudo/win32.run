@@ -5,7 +5,8 @@
     "dev": "vite dev",
     "build": "vite build",
     "package": "svelte-kit package",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prebuild": "node scripts/copy-scramjet-assets.mjs"
   },
   "devDependencies": {
     "@jhubbardsf/svelte-sortablejs": "^1.1.0",
@@ -18,8 +19,7 @@
     "svelte": "^3.44.0",
     "svelte-preprocess": "^4.10.7",
     "tailwindcss": "^3.1.5",
-    "vite": "^3.0.4",
-    "vite-plugin-static-copy": "0.17.1"
+    "vite": "^3.0.4"
   },
   "type": "module",
   "dependencies": {
