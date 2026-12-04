@@ -5,7 +5,7 @@
    let page;
 
    onMount(async () => {
-    await load_page('./boot_manager.svelte');
+    await load_page('./xp/logon.svelte');
     adjust_zoom();
    })
 
