@@ -1,17 +1,17 @@
 # WISP networking on Vercel
 
-The built-in WISP endpoint is served by the same Vercel project:
+The built-in WISP WebSocket endpoint is served by a Node.js Vercel Function in `api/wisp.js`:
 
 - WebSocket URL: `wss://<deployment-host>/api/wisp/`
-- Vercel Node.js Function, Fluid Compute, maximum duration: 300 seconds.
-- The client must reconnect with exponential backoff because Vercel closes a connection when its Function reaches the configured maximum duration.
-- The server denies private, loopback, link-local and direct-IP destinations, disables UDP, restricts TCP to ports 80 and 443, and applies per-connection stream limits.
-- The endpoint checks the browser Origin against the request host. This is a browser-origin guard, not user authentication; do not treat it as protection against non-browser clients that can forge headers.
+- The Node server is exported directly so Vercel can handle native WebSocket upgrades.
+- Vercel closes connections when the Function reaches its maximum duration. Clients must reconnect with exponential backoff and recreate their streams.
+- Private, loopback, link-local, direct-IP destinations are denied. UDP is disabled; TCP is limited to ports 80 and 443. Stream counts are capped.
+- The endpoint checks that the browser Origin matches the request host. This blocks ordinary cross-origin browser use, but it is not authentication against non-browser clients that can forge headers.
 
 ## Remote mode
 
 Remote WISP URLs must use `wss://` and end with a slash, for example `wss://wisp.example.com/`.
 
-## Important integration status
+## Browser integration status
 
-This endpoint implements the WISP server transport. It does not by itself route Internet Explorer traffic through the tunnel. The browser-side Scramjet controller and Epoxy transport, plus their service-worker/static assets, must be wired into the browser windows before proxied browsing is active. Direct iframe navigation is not a WISP proxy.
+A WISP endpoint alone does not proxy browser navigation. Internet Explorer must be wired to Scramjet + Epoxy transport, and their service-worker/static assets must be served by this deployment. Until that client integration is completed, direct iframe navigation remains direct and does not pass through WISP.
