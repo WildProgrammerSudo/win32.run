@@ -24,7 +24,7 @@
     try { await saveNetworkSettings({ mode, remoteUrl }); message = "تنظیمات ذخیره شد؛ مرورگر از این اتصال استفاده می‌کند."; messageType = "success"; }
     catch (error) { message = error.message || "اتصال ناموفق بود."; messageType = "error"; }
   }
-  function reconnect() { window.dispatchEvent(new CustomEvent("win32-network-reconnect")); message = "درخواست اتصال مجدد ارسال شد."; messageType = "info"; }
+  function reconnect() { globalThis.dispatchEvent(new CustomEvent("win32-network-reconnect")); message = "درخواست اتصال مجدد ارسال شد."; messageType = "info"; }
 </script>
 
 <Window options={options} bind:this={window} on_click_close={destroy}>
