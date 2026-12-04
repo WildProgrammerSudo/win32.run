@@ -23,12 +23,6 @@ const server = http.createServer((_request, response) => {
 });
 
 server.on("upgrade", (request, socket, head) => {
-  const requestUrl = new URL(request.url || "/", "http://localhost");
-  if (requestUrl.pathname !== "/api/wisp/" && requestUrl.pathname !== "/api/wisp") {
-    socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
-    return;
-  }
-
   const origin = request.headers.origin;
   const host = request.headers.host;
   const forwardedProto = request.headers["x-forwarded-proto"];
