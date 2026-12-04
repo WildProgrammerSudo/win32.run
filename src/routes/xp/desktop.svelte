@@ -14,6 +14,7 @@
     import StartMenu from "./start_menu.svelte";
     import Welcome from "./welcome.svelte";
     import * as utils from "../../lib/utils";
+    import { driveKey, wallpaperKey, activeProfileId } from "../../lib/profiles";
     let dispatcher = createEventDispatcher();
 
     let io_worker;
@@ -23,12 +24,12 @@
             clearInterval(io_worker);
             io_worker = setTimeout(async () => {
                 console.log('update hardDrive');
-                await set("hard_drive", $hardDrive);
+                await set(driveKey(activeProfileId()), $hardDrive);
             }, 1000);
         }),
         wallpaper.subscribe(async (value) => {
             if (value == null) return;
-            await set("wallpaper", value);
+            await set(wallpaperKey(activeProfileId()), value);
         }),
         queueCommand.subscribe((cmd) => {
             if (cmd != null && cmd != "") {
