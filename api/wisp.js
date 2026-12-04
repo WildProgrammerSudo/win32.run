@@ -1,5 +1,6 @@
 import http from "node:http";
-import { server as wisp, options as wispOptions } from "@mercuryworkshop/wisp-js/server";
+import { server as wisp } from "@mercuryworkshop/wisp-js/server";
+const wispOptions = wisp.options;
 
 export const config = { maxDuration: 300 };
 
