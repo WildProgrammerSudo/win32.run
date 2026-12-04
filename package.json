@@ -46,7 +46,6 @@
     "srt-webvtt": "^2.0.0",
     "svelte-range-slider-pips": "^2.0.3",
     "tailwindcss-scoped-groups": "^2.0.0",
-    "@mercuryworkshop/wisp-js": "0.5.4",
-    "@vercel/functions": "^3.12.1"
+    "@mercuryworkshop/wisp-js": "0.5.4"
   }
 }
