@@ -74,6 +74,14 @@
             runningPrograms.update(values => {
                 return [...values, program];
             })
+        } else if(path == './programs/network_settings.svelte'){
+            const Program = (await import('./programs/network_settings.svelte')).default;
+            let program = new Program({
+                target: node_ref,
+                props: {id: short.generate(), exec_path: path}
+            });
+            program.self = program;
+            runningPrograms.update(values => [...values, program]);
         } else if(path == './programs/xp_tour.svelte'){
             const Program = (await import('./programs/xp_tour.svelte')).default;
             let program = new Program({
