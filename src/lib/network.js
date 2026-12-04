@@ -1,6 +1,6 @@
 import { writable } from "svelte/store";
 import { Controller } from "@mercuryworkshop/scramjet-controller";
-import { defaultConfigDev } from "@mercuryworkshop/scramjet";
+import { defaultConfig } from "@mercuryworkshop/scramjet";
 import EpoxyClient from "@mercuryworkshop/epoxy-transport";
 import { client as wispClient } from "@mercuryworkshop/wisp-js/client";
 import { activeProfileId } from "./profiles";
