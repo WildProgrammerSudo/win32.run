@@ -33,7 +33,13 @@
     async function launch(program){
         let {fs_item, webapp, copying_obj, target_folder_id, path} = program;
 
-        if(path == './programs/my_computer.svelte'){
+        if(path == './programs/exe_runner.svelte'){
+            const Program = (await import('./programs/exe_runner.svelte')).default;
+            let instance = new Program({ target: node_ref, props: { id: short.generate(), parentNode: node_ref, fs_item, exec_path: path } });
+            instance.self = instance;
+            runningPrograms.update(values => [...values, instance]);
+
+        } else if(path == './programs/my_computer.svelte'){
             const Program = (await import('./programs/my_computer.svelte')).default;
             let program = new Program({
                 target: node_ref,
