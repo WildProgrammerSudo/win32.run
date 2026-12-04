@@ -11,6 +11,8 @@
     import * as fs from '../../../lib/fs';
     import * as utils from '../../../lib/utils';
     import * as finder from '../../../lib/finder';
+    import { attachProxyFrame, navigateProxyFrame, releaseProxyFrame, networkStatus } from '../../../lib/network';
+    import { onDestroy } from 'svelte';
 
     export let id;
     export let window;
@@ -19,6 +21,9 @@
     export let exec_path;
 
     let iframe;
+    let proxyFrame;
+    let networkMessage = 'Connecting';
+    let unsubscribeNetwork;
     let address_bar;
     let homepage = url ? url : 'https://app.usepanda.com/#/';
     let history = [homepage];
@@ -30,7 +35,23 @@
 
     onMount(async () => {
         real_url = await to_real_url(history[page_index]);
-    })
+        if (/^https?:\\/\\//i.test(history[page_index])) {
+            try {
+                proxyFrame = await attachProxyFrame(iframe, history[page_index]);
+            } catch (error) {
+                networkMessage = error.message || 'Network unavailable';
+                loading = false;
+            }
+        } else {
+            iframe.src = real_url;
+        }
+        unsubscribeNetwork = networkStatus.subscribe(value => { networkMessage = value; });
+    });
+
+    onDestroy(() => {
+        if (unsubscribeNetwork) unsubscribeNetwork();
+        releaseProxyFrame(proxyFrame);
+    });
 
     function on_user_input(e){
         if(e.key == 'Enter'){
@@ -60,16 +81,28 @@
         page_index++;
         console.log(history);
         real_url = await to_real_url(history[page_index]);
+        await navigateTo(history[page_index]);
+    }
+
+    async function navigateTo(target) {
+        if (/^https?:\\/\\//i.test(target)) {
+            if (!proxyFrame) proxyFrame = await attachProxyFrame(iframe, target);
+            else navigateProxyFrame(proxyFrame, target);
+        } else {
+            iframe.src = await to_real_url(target);
+        }
     }
 
     async function back(){
         page_index = page_index - 1;
         real_url = await to_real_url(history[page_index]);
+        await navigateTo(history[page_index]);
     }
 
     async function next(){
         page_index = page_index + 1;
         real_url = await to_real_url(history[page_index]);
+        await navigateTo(history[page_index]);
     }
 
     function iframe_loaded(){
@@ -259,8 +292,8 @@
             <RButton icon="/images/xp/icons/IEStop.png"></RButton>
             <RButton icon="/images/xp/icons/IERefresh.png" 
                 on_click={() => {
-                    var src = iframe.src;
-                    iframe.src = src;
+                    if (proxyFrame) proxyFrame.reload();
+                    else iframe.src = iframe.src;
                 }}></RButton>
             <RButton icon="/images/xp/icons/IEHome.png"
                 on_click={() => {
@@ -321,7 +354,7 @@
             </div>
             <div class="flex flex-row">
                 <img src="/images/xp/icons/InternetShortcut.png" class="w-[15px] h-[15px]" alt="">
-                <span class="ml-2 text-[11px]">Internet</span>
+                <span class="ml-2 text-[11px]">{networkMessage === 'ready' ? 'Internet' : networkMessage}</span>
             </div>
         </div>
     </div>
