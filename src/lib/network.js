@@ -2,6 +2,7 @@ import { writable } from "svelte/store";
 import { Controller } from "@mercuryworkshop/scramjet-controller";
 import { defaultConfigDev } from "@mercuryworkshop/scramjet";
 import EpoxyClient from "@mercuryworkshop/epoxy-transport";
+import { client as wispClient } from "@mercuryworkshop/wisp-js/client";
 import { activeProfileId } from "./profiles";
 
 const STORAGE_PREFIX = "win32_network_";
@@ -43,39 +44,25 @@ export function getActiveWispUrl() {
 
 function makeTransport() { return new EpoxyClient({ wisp: getActiveWispUrl() }); }
 
-function probeWispVersion(url, version2) {
+function probeWispVersion(url, version) {
   return new Promise((resolve, reject) => {
-    let opened = false;
     let settled = false;
-    let socket;
+    let connection;
     const finish = (error) => {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
-      try { socket && socket.close(); } catch {}
+      try { connection && connection.close(); } catch {}
       if (error) reject(error); else resolve();
     };
-    const timeout = setTimeout(() => finish(new Error("WISP handshake timed out.")), 9000);
+    const timeout = setTimeout(() => finish(new Error("WISP handshake timed out.")), 10000);
     try {
-      socket = version2 ? new WebSocket(url, "wisp") : new WebSocket(url);
-      socket.binaryType = "arraybuffer";
-      socket.onopen = () => {
-        opened = true;
-        if (version2) {
-          // WISP v2 INFO packet: packet type 5, stream 0, version 2.0, no optional extensions.
-          socket.send(new Uint8Array([5, 0, 0, 0, 0, 2, 0]));
-        } else {
-          finish();
-        }
+      connection = new wispClient.ClientConnection(url, { wisp_version: version });
+      connection.onopen = () => finish();
+      connection.onerror = () => finish(new Error("Could not complete the WISP handshake."));
+      connection.onclose = () => {
+        if (!settled) finish(new Error("WISP connection was closed during handshake."));
       };
-      socket.onmessage = (event) => {
-        if (!version2) return;
-        const packet = new Uint8Array(event.data);
-        if (packet[0] === 3) finish();
-        else if (packet[0] === 4) finish(new Error("WISP server rejected the handshake."));
-      };
-      socket.onerror = () => finish(new Error("Could not connect to the WISP server."));
-      socket.onclose = () => { if (!settled) finish(new Error(opened ? "WISP handshake was closed." : "WISP connection was rejected.")); };
     } catch (error) {
       finish(error);
     }
@@ -85,10 +72,10 @@ function probeWispVersion(url, version2) {
 async function probeWisp() {
   const url = getActiveWispUrl();
   try {
-    await probeWispVersion(url, true);
-  } catch (error) {
-    // Older WISP v1 servers do not negotiate the v2 INFO exchange.
-    await probeWispVersion(url, false);
+    await probeWispVersion(url, 2);
+  } catch {
+    // Older remote servers may only implement WISP v1.
+    await probeWispVersion(url, 1);
   }
 }
 function scheduleRetry() {
