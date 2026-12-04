@@ -178,7 +178,7 @@
                         {
                             name: 'Network Connections',
                             icon: '/images/xp/icons/NetworkConnections.png',
-                            path: ''
+                            path: './programs/network_settings.svelte'
                         },
                         {
                             name: 'Network Setup Wizard',
