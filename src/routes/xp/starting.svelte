@@ -1,5 +1,4 @@
 <script>
-    import * as utils from '../../lib/utils';
     import { onMount, createEventDispatcher } from 'svelte';
     import {set, get} from 'idb-keyval';
     import axios from 'axios';
@@ -21,9 +20,13 @@
     let empties = ["/empty/empty.png","/empty/empty.txt"];
 
     onMount(async () => {
+        // Initialize this user's desktop state, then show Windows immediately.
+        // Asset caching and iframe warm-up must never hold the user on a boot screen.
         await load_hard_drive();
         await load_wallpaper();
-        
+        preload_context_menus();
+        dispatcher('load_page', { url: './xp/desktop.svelte' });
+
         load_assets([
             ...audios,
             ...images,
@@ -32,27 +35,9 @@
             ...empties,
         ], () => {
             assets_loaded = true;
+            preload_iframes();
         });
-
-        let wait_count = 0;
-        do {
-            await utils.sleep(5000);
-
-            wait_count++;
-            if(wait_count >= 2) break;
-        } while (!assets_loaded);
-        
-        preload_iframes();
-        preload_context_menus();
-        console.log('after preload_context_menu');
-
-        if(utils.is_installing_windows()){
-            dispatcher('load_page', {url: './installation/95/installing.svelte'});
-        } else {
-            dispatcher('load_page', {url: './xp/desktop.svelte'});
-        }
-        
-    })
+    });
 
     async function load_hard_drive(){
         const profiles = await ensureProfiles();
@@ -119,6 +104,7 @@
             '/html/notepad/index.html'
         ];
         let parent = document.querySelector('#iframe-preload');
+        if (!parent) return;
         for(let url of urls){
             let iframe = document.createElement('iframe');
             iframe.style.position = 'absolute';
@@ -141,57 +127,4 @@
 
 </script>
 
-<div class="absolute inset-0 bg-black overflow-hidden text-slate-100">
-    <div class="absolute top-[50%] -translate-y-[50%] left-[50%] -translate-x-[50%] animate-fadein">
-        <img src="/images/xp_loading_logo.jpg" alt="" width="400px">
-        <div class="xp-loader">
-            <div></div>
-            <div></div>
-            <div></div>
-        </div>
-    </div>
-
-    <div class="absolute left-8 bottom-8 animate-fadein text-base font-sans">
-        <p>Copyright &copy; Microsoft Corporation</p>
-    </div>
-    <div class="absolute right-8 bottom-8 animate-fadein">
-        <img src="/images/xp_loading_mslogo.jpg" width="120px" alt="">
-    </div>
-
-    
-
-</div>
-
-
-<style>
-    .xp-loader{
-        width: 150px;
-        height: 20px;
-        border: 2px solid #b2b2b2;
-        border-radius: 7px;
-        margin: 0 auto;
-        margin-top: 150px;
-        padding: 2px 1px;
-        overflow: hidden;
-        font-size: 0;
-        }
-    .xp-loader div{
-        width: 9px;
-        height: 100%;
-        background: linear-gradient(to bottom, #2838c7 0%,#5979ef 17%,#869ef3 32%,#869ef3 45%,#5979ef 59%,#2838c7 100%);
-        display: inline-block;
-        margin-right: 2px;
-        animation: loader 2s infinite;
-        animation-timing-function: linear;
-    }
-
-    @keyframes loader{
-    0%{
-        transform: translate(-30px);
-    }
-    100%{
-        transform: translate(150px);
-    }
-    }
-
-</style>
+<div class="hidden" aria-hidden="true"></div>
