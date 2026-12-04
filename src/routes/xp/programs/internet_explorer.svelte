@@ -35,7 +35,7 @@
 
     onMount(async () => {
         real_url = await to_real_url(history[page_index]);
-        if (/^https?:\\/\\//i.test(history[page_index])) {
+        if (/^https?:\/\//i.test(history[page_index])) {
             try {
                 proxyFrame = await attachProxyFrame(iframe, history[page_index]);
             } catch (error) {
@@ -85,7 +85,7 @@
     }
 
     async function navigateTo(target) {
-        if (/^https?:\\/\\//i.test(target)) {
+        if (/^https?:\/\//i.test(target)) {
             if (!proxyFrame) proxyFrame = await attachProxyFrame(iframe, target);
             else navigateProxyFrame(proxyFrame, target);
         } else {
