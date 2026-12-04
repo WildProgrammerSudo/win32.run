@@ -8,6 +8,8 @@ export const networkStatus = writable("offline");
 let controller = null;
 let initPromise = null;
 let transportTimer = null;
+let retryTimer = null;
+let retryAttempt = 0;
 const frames = new Map();
 
 function storageKey() { return STORAGE_PREFIX + activeProfileId(); }
@@ -40,6 +42,47 @@ export function getActiveWispUrl() {
 
 function makeTransport() { return new EpoxyClient({ wisp: getActiveWispUrl() }); }
 
+function probeWisp() {
+  return new Promise((resolve, reject) => {
+    let opened = false;
+    let settled = false;
+    let socket;
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      try { socket && socket.close(); } catch {}
+      if (error) reject(error); else resolve();
+    };
+    const timeout = setTimeout(() => finish(new Error("WISP handshake timed out.")), 9000);
+    try {
+      socket = new WebSocket(getActiveWispUrl());
+      socket.onopen = () => { opened = true; finish(); };
+      socket.onerror = () => finish(new Error("Could not connect to the WISP server."));
+      socket.onclose = () => { if (!opened) finish(new Error("WISP connection was rejected.")); };
+    } catch (error) {
+      finish(error);
+    }
+  });
+}
+
+function scheduleRetry() {
+  if (retryTimer || typeof window === "undefined" || !navigator.onLine) return;
+  const delay = Math.min(30000, 1000 * Math.pow(2, retryAttempt));
+  retryAttempt = Math.min(retryAttempt + 1, 5);
+  retryTimer = setTimeout(async () => {
+    retryTimer = null;
+    try {
+      if (controller) await refreshTransport(true);
+      else await ensureController();
+      retryAttempt = 0;
+    } catch (error) {
+      networkStatus.set("offline");
+      scheduleRetry();
+    }
+  }, delay);
+}
+
 function waitForServiceWorker(registration) {
   return new Promise((resolve, reject) => {
     const active = registration.active || navigator.serviceWorker.controller;
@@ -59,17 +102,19 @@ async function ensureController() {
   if (initPromise) return initPromise;
   initPromise = (async () => {
     if (!("serviceWorker" in navigator)) throw new Error("مرورگر از Service Worker پشتیبانی نمی‌کند.");
+    await probeWisp();
     const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
     const worker = await waitForServiceWorker(registration);
     const instance = new Controller({ serviceworker: worker, transport: makeTransport() });
     await instance.wait();
     controller = instance;
-    networkStatus.set("ready");
+    networkStatus.set("connected");
+    retryAttempt = 0;
     if (!transportTimer) transportTimer = setInterval(() => {
       refreshTransport(true).catch(error => { console.warn("WISP refresh failed", error); networkStatus.set("error"); });
     }, 240000);
     return controller;
-  })().catch(error => { initPromise = null; networkStatus.set("error"); throw error; });
+  })().catch(error => { initPromise = null; networkStatus.set("offline"); scheduleRetry(); throw error; });
   return initPromise;
 }
 
@@ -79,7 +124,7 @@ export async function attachProxyFrame(iframe, url) {
   const frame = instance.createFrame(iframe);
   frames.set(frame, url);
   frame.go(url);
-  networkStatus.set("ready");
+  networkStatus.set("connected");
   return frame;
 }
 
@@ -98,6 +143,7 @@ export function releaseProxyFrame(frame) {
 export async function refreshTransport(reloadPages = false) {
   if (!controller) return;
   networkStatus.set("connecting");
+  await probeWisp();
   controller.setTransport(makeTransport());
   if (reloadPages) {
     for (const [frame, url] of frames.entries()) {
@@ -112,15 +158,15 @@ export async function saveNetworkSettings(settings) {
   const remoteUrl = mode === "remote" ? normalizeWispUrl(settings.remoteUrl) : "";
   const clean = { mode, remoteUrl };
   localStorage.setItem(storageKey(), JSON.stringify(clean));
-  if (controller) await refreshTransport(true); else networkStatus.set("saved");
+  if (controller) { try { await refreshTransport(true); } catch (error) { scheduleRetry(); throw error; } } else networkStatus.set("saved");
   return clean;
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("online", () => refreshTransport(true).catch(() => networkStatus.set("offline")));
+  window.addEventListener("online", () => refreshTransport(true).catch(() => { networkStatus.set("offline"); scheduleRetry(); }));
   window.addEventListener("offline", () => networkStatus.set("offline"));
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && navigator.onLine) refreshTransport(true).catch(() => networkStatus.set("offline"));
+    if (document.visibilityState === "visible" && navigator.onLine) refreshTransport(true).catch(() => { networkStatus.set("offline"); scheduleRetry(); });
   });
-  window.addEventListener("win32-network-reconnect", () => refreshTransport(true).catch(() => networkStatus.set("offline")));
+  window.addEventListener("win32-network-reconnect", () => refreshTransport(true).catch(() => { networkStatus.set("offline"); scheduleRetry(); }));
 }
