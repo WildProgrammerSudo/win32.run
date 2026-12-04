@@ -6,7 +6,8 @@
     import short from 'short-uuid';
     import * as finder from '../../../lib/finder'
     import DumbProgress from '../../../lib/components/xp/DumbProgress.svelte';
-    import {onMount} from 'svelte';
+    import {onMount, onDestroy} from 'svelte';
+    import { attachProxyFrame, releaseProxyFrame } from '../../../lib/network';
     
 
     export let id;
@@ -18,12 +19,22 @@
     export let exec_path;
 
     let iframe;
+    let proxyFrame;
+    let network_error = '';
     let iframe_loaded = false;
     let background = webapp?.background || '#ffffff';
 
     onMount(async () => {
-        webapp_url = transform(webapp.url)
-    })
+        webapp_url = transform(webapp.url);
+        try {
+            proxyFrame = await attachProxyFrame(iframe, webapp_url);
+        } catch (error) {
+            network_error = error.message || 'Network unavailable';
+            iframe_loaded = true;
+        }
+    });
+
+    onDestroy(() => releaseProxyFrame(proxyFrame));
 
     export async function destroy(){
         runningPrograms.update(programs => programs.filter(p => p != self));
@@ -197,7 +208,7 @@
         return url.href;
     }
     async function send_message(data){
-        iframe.contentWindow.postMessage(data, (new URL(webapp_url)).origin);
+        iframe.contentWindow.postMessage(data, location.origin);
     }
 
 </script>
@@ -211,14 +222,14 @@
 
             {#if !iframe_loaded}
             <div class="absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 text-slate-500 text-sm p-2 rounded font-mono">
-                <DumbProgress style="width:150px;height:15px;"></DumbProgress>
+                {#if network_error}<div>{network_error}</div>{:else}<DumbProgress style="width:150px;height:15px;"></DumbProgress>{/if}
             </div>
             {/if}
 
             <!-- svelte-ignore a11y-missing-attribute -->
             <iframe 
                 class="w-full h-full {!iframe_loaded ? 'hidden' : ''} {window?.z_index == $zIndex ? 'pointer-events-auto' : 'pointer-events-none'}" 
-                bind:this={iframe} src={webapp_url} 
+                bind:this={iframe} 
                 allow="gamepad *;" frameborder="0" allowfullscreen
                 style:background-color="{background}"
                 on:load={setup_webapp}>
