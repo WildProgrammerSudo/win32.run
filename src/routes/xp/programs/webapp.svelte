@@ -7,7 +7,7 @@
     import * as finder from '../../../lib/finder'
     import DumbProgress from '../../../lib/components/xp/DumbProgress.svelte';
     import {onMount, onDestroy} from 'svelte';
-    import { attachProxyFrame, releaseProxyFrame } from '../../../lib/network';
+    import { attachProxyFrame, releaseProxyFrame, networkStatus } from '../../../lib/network';
     
 
     export let id;
@@ -20,21 +20,39 @@
 
     let iframe;
     let proxyFrame;
+    let proxyFrameLoading = false;
+    let unsubscribeNetwork;
     let network_error = '';
     let iframe_loaded = false;
     let background = webapp?.background || '#ffffff';
 
     onMount(async () => {
         webapp_url = transform(webapp.url);
+        await attachCurrentWebapp();
+        unsubscribeNetwork = networkStatus.subscribe(value => {
+            if (value === 'connected') attachCurrentWebapp();
+        });
+    });
+
+    async function attachCurrentWebapp() {
+        if (proxyFrame || proxyFrameLoading || !webapp_url) return;
+        proxyFrameLoading = true;
+        network_error = '';
+        iframe_loaded = false;
         try {
             proxyFrame = await attachProxyFrame(iframe, webapp_url);
         } catch (error) {
             network_error = error.message || 'Network unavailable';
             iframe_loaded = true;
+        } finally {
+            proxyFrameLoading = false;
         }
-    });
+    }
 
-    onDestroy(() => releaseProxyFrame(proxyFrame));
+    onDestroy(() => {
+        if (unsubscribeNetwork) unsubscribeNetwork();
+        releaseProxyFrame(proxyFrame);
+    });
 
     export async function destroy(){
         runningPrograms.update(programs => programs.filter(p => p != self));
